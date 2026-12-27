@@ -158,15 +158,7 @@ export function SwitchSourceModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentTitle, store.yellowFilter]);
 
-  const { qualities, probing, progress, probe, retry } = useQualityProbe(sources);
-
-  // 测速完成后补探画质：用户正是在这里比较来源，「快」和「清楚」要能一起看。
-  // 只探测速成功的候选——详情接口都打不通的源，再花 8s 探 m3u8 没有意义。
-  useEffect(() => {
-    if (phase !== 'done') return;
-    const targets = candidates.filter((c) => c.ok).map((c) => c.result);
-    if (targets.length > 0) probe(targets);
-  }, [phase, candidates, probe]);
+  const { qualities, probing, progress, retry } = useQualityProbe(sources);
 
   const sorted = useMemo(() => [...candidates].sort((a, b) => {
     const aCurrent = isCurrentCandidate(a, currentSourceKey, currentVodId);

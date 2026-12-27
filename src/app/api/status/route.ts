@@ -16,6 +16,9 @@ export async function GET(req: Request) {
     passwordRequired,
     verified,
     videoProxyEnabled: process.env.ENABLE_VIDEO_PROXY === 'true',
+    // Proxy availability and automatic fallback are separate switches.
+    videoProxyFallbackEnabled:
+      process.env.ENABLE_VIDEO_PROXY === 'true' && process.env.ENABLE_VIDEO_PROXY_FALLBACK === 'true',
     // 构建时由 next.config.ts 从 package.json 注入
     version: process.env.APP_VERSION || 'dev',
     // 部署者通过 DEFAULT_SOURCES 预置的采集站

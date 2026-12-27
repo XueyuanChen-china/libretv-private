@@ -90,7 +90,7 @@ export function AggregatedCard({
   const multi = group.items.length > 1;
   const adult = useMemo(() => group.items.some((i) => i.isAdult), [group.items]);
 
-  const { qualities, probing, progress, prime, probe, probeQueued, retry } = useQualityProbe(sources);
+  const { qualities, probing, progress, prime, probe, retry } = useQualityProbe(sources);
 
   // 收起态就要有结论：先读缓存（展开时才真正探测）。
   // 依赖 group.key 而不是 items 数组——搜索页每次重渲染都会重建分组对象，
@@ -100,13 +100,8 @@ export function AggregatedCard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [group.key]);
 
-  // 单源卡片没有「展开」这一步：进入视口 500ms 后交给全局队列（并发 2），
-  // 首屏能先亮，又不会把一屏十几张卡同时打向源站
-  const { ref: inViewRef, inView } = useInView<HTMLDivElement>(!multi);
-  useEffect(() => {
-    if (!multi && inView) probeQueued(group.items);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [multi, inView, group.key]);
+  // 搜索结果进入视口不再自动探测 M3U8 / 视频分片；播放后回填实测画质。
+  const { ref: inViewRef } = useInView<HTMLDivElement>(!multi);
 
   const activate = () => {
     if (multi) {

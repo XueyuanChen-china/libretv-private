@@ -23,7 +23,7 @@ const META_FLUSH_DEBOUNCE_MS = 30_000;
 
 export interface CacheSettings {
   enabled: boolean;
-  /** 前向预取窗口（秒）：从当前播放位置铺到多远；0 = 无限铺满到片尾 */
+  /** 前向预取窗口（秒）：从当前播放位置向前缓存多远 */
   horizonSeconds: number;
   /** 单集缓存上限（字节） */
   maxBytesPerEpisode: number;
@@ -32,7 +32,7 @@ export interface CacheSettings {
 }
 
 export const DEFAULT_CACHE_SETTINGS: CacheSettings = {
-  enabled: true,
+  enabled: false,
   horizonSeconds: 300,
   maxBytesPerEpisode: 800 * 1024 * 1024,
   maxTotalBytes: 2 * 1024 * 1024 * 1024,
@@ -47,9 +47,10 @@ function clamp(value: number, min: number, max: number): number {
 export function normalizeCacheSettings(input: unknown): CacheSettings {
   const raw = (input ?? {}) as Partial<CacheSettings>;
   return {
-    enabled: raw.enabled !== false,
-    // 0 = 无限（铺满到片尾）；否则 60s ~ 7200s
-    horizonSeconds: raw.horizonSeconds === 0 ? 0 : clamp(raw.horizonSeconds ?? DEFAULT_CACHE_SETTINGS.horizonSeconds, 60, 7200),
+    // 默认关闭；只有用户在设置里明确打开时才允许本地片段预取。
+    enabled: raw.enabled === true,
+    // 预取窗口限制在 60s ~ 7200s，避免旧的 0 值把整集排进后台下载队列。
+    horizonSeconds: clamp(raw.horizonSeconds ?? DEFAULT_CACHE_SETTINGS.horizonSeconds, 60, 7200),
     maxBytesPerEpisode: clamp(raw.maxBytesPerEpisode ?? DEFAULT_CACHE_SETTINGS.maxBytesPerEpisode, 50 * 1024 * 1024, 8 * 1024 * 1024 * 1024),
     maxTotalBytes: clamp(raw.maxTotalBytes ?? DEFAULT_CACHE_SETTINGS.maxTotalBytes, 100 * 1024 * 1024, 20 * 1024 * 1024 * 1024),
   };
