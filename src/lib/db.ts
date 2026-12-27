@@ -69,6 +69,8 @@ export interface DownloadTaskEntry {
    * 按 undefined 处理——等同已完成，不再补判。
    */
   savedToDisk?: boolean;
+  /** 最近一次下载失败原因，保存在设备本地供任务列表查看。 */
+  errorMessage?: string;
   finished: number;
   total: number;
   errorNum: number;

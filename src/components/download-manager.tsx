@@ -61,6 +61,7 @@ export function DownloadManager({ isOpen, onClose }: { isOpen: boolean; onClose:
   const [capability, setCapability] = useState<'fs-access' | 'memory'>('memory');
   const [chunkCache, setChunkCache] = useState(true);
   const [proxy, setProxy] = useState(false);
+  const [browserNote, setBrowserNote] = useState('');
   const running = useRef(new Map<string, RunningHandle>());
   /**
    * 排队中、尚未移交给 runDownloadJob 的保存目标。按 taskId 分槽，避免并发入队时
@@ -104,7 +105,7 @@ export function DownloadManager({ isOpen, onClose }: { isOpen: boolean; onClose:
       const pause = new PauseResumeController();
       running.current.set(entry.id, { abort, pause, target });
       try {
-        await updateEntry(entry.id, { status: 'downloading' });
+        await updateEntry(entry.id, { status: 'downloading', errorMessage: undefined });
       } catch {
         await releaseTarget(entry.id, target);
         running.current.delete(entry.id);
@@ -169,7 +170,10 @@ export function DownloadManager({ isOpen, onClose }: { isOpen: boolean; onClose:
           // .crswap 临时文件与文件锁（内存模式则残留整集 chunks）。
           await releaseTarget(entry.id, target);
           if (abort.signal.aborted) return; // 用户取消：状态已在取消处理里写好
-          await updateEntry(entry.id, { status: 'error' });
+          await updateEntry(entry.id, {
+            status: 'error',
+            errorMessage: err instanceof Error ? err.message : String(err),
+          });
           toast(`《${entry.title}》下载失败：${err.message}`, 'error');
         })
         .finally(() => {
@@ -252,6 +256,19 @@ export function DownloadManager({ isOpen, onClose }: { isOpen: boolean; onClose:
     if (!isOpen) return;
     setCapability(detectSavingCapability());
     setChunkCache(supportsChunkCache());
+    const ua = navigator.userAgent || '';
+    const isIOS = /iPad|iPhone|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (/MicroMessenger/i.test(ua)) {
+      setBrowserNote(isIOS
+        ? '当前在微信内置浏览器中。网页文件可能不会出现在 iPad 的 Safari 下载列表；建议点微信右上角“…”并选择“在 Safari 中打开”。切换浏览器后，下载任务和已缓存分片不会同步。'
+        : '当前在微信内置浏览器中，文件可能不会出现在系统浏览器下载列表。建议从右上角菜单用系统浏览器打开；切换浏览器后，下载任务和已缓存分片不会同步。');
+    } else if (isIOS) {
+      setBrowserNote(
+        'iPad 下载由 Safari 接管。完成后检查 Safari 地址栏旁的下载按钮，或打开“文件”App →“下载项”；保存位置在“设置”→“Safari”→“下载项”中设置（较新系统可能是“设置”→“App”→“Safari”）。Safari 不会把实际保存结果回报给网页。'
+      );
+    } else {
+      setBrowserNote('');
+    }
     // 顺带重读下载设置：多标签页下另一处改了开关也能同步过来
     setProxy(loadDownloadSettings().proxy);
     refresh();
@@ -314,7 +331,7 @@ export function DownloadManager({ isOpen, onClose }: { isOpen: boolean; onClose:
       const previous = savedTargets.current.get(entry.id);
       if (previous) releaseSavedBlob(previous);
       savedTargets.current.delete(entry.id);
-      await updateEntry(entry.id, { status: 'waiting', finished: 0 });
+      await updateEntry(entry.id, { status: 'waiting', finished: 0, errorMessage: undefined });
       scheduleNext();
       toast(`《${entry.title}》已重新加入下载队列`, 'success');
     } catch (err) {
@@ -384,6 +401,11 @@ export function DownloadManager({ isOpen, onClose }: { isOpen: boolean; onClose:
           {chunkCache ? ' · 支持断点续传' : ' · 当前环境无断点缓存（需 HTTPS 访问）'} ·
           同时进行 {Math.min(running.current.size, MAX_CONCURRENT_DOWNLOADS)}/{MAX_CONCURRENT_DOWNLOADS} 个任务
         </p>
+        {browserNote && (
+          <div className="rounded-lg border border-line bg-chip/60 p-3 text-xs text-faint leading-relaxed">
+            {browserNote}
+          </div>
+        )}
         {tasks.length === 0 && (
           <div className="py-10 text-center text-sm text-faint">
             暂无下载任务。在播放页点击「下载本集」开始。
@@ -396,7 +418,9 @@ export function DownloadManager({ isOpen, onClose }: { isOpen: boolean; onClose:
                 <p className="text-sm text-content truncate">{t.title}</p>
                 <p className="text-xs text-faint">
                   {t.format.toUpperCase()} · {entryLabel(t)}
-                  {t.status === 'downloading' && t.total > 0 ? ` · ${t.finished}/${t.total} 分片` : ''}
+                  {(t.status === 'downloading' || t.status === 'paused' || t.status === 'error') && t.total > 0
+                    ? ` · ${t.finished}/${t.total} 分片`
+                    : ''}
                 </p>
               </div>
               <div className="flex items-center gap-1 shrink-0">
@@ -446,6 +470,11 @@ export function DownloadManager({ isOpen, onClose }: { isOpen: boolean; onClose:
                 </button>
               </div>
             </div>
+            {t.status === 'error' && (
+              <p className="text-xs text-danger break-words">
+                {t.errorMessage || '下载中断或资源不可用。点“继续”可尝试从已缓存分片恢复。'}
+              </p>
+            )}
             {t.status === 'completed' && t.savedToDisk === false && (
               <p className="text-xs text-faint">
                 {savedTargets.current.has(t.id)
@@ -453,7 +482,7 @@ export function DownloadManager({ isOpen, onClose }: { isOpen: boolean; onClose:
                   : '暂存内容已随页面刷新丢失，需要整集重新下载。'}
               </p>
             )}
-            {(t.status === 'downloading' || t.status === 'paused' || t.status === 'completed') && t.total > 0 && (
+            {(t.status === 'downloading' || t.status === 'paused' || t.status === 'completed' || t.status === 'error') && t.total > 0 && (
               <div className="h-1.5 rounded-full bg-chip overflow-hidden">
                 <div
                   className="h-full bg-accent transition-all"
