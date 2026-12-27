@@ -38,7 +38,9 @@ export const DEFAULT_CACHE_SETTINGS: CacheSettings = {
   maxTotalBytes: 2 * 1024 * 1024 * 1024,
 };
 
-const SETTINGS_KEY = 'libretv-video-cache-settings';
+// 新版本使用独立设置键，避免旧版默认开启的片段缓存状态迁移后继续生效。
+// 已缓存的片段仍留在用户设备上，但不会在新版本中触发后台预取。
+const SETTINGS_KEY = 'libretv-video-cache-settings-v2';
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max);
