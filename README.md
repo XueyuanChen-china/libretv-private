@@ -130,7 +130,7 @@ PASSWORD=your-password npm start   # 监听 8080
 
 此分支基于 LibreTV `v2.24.5`，增加由明确许可条目组成的 Internet Archive / Blender 片库，并关闭视频代理。Render 免费 Docker Blueprint 在 [`render.yaml`](render.yaml)；云平台政策、限制和出站流量估算见 [`docs/hosting-research.md`](docs/hosting-research.md)，片源检测表见 [`docs/data-source-audit.md`](docs/data-source-audit.md)。
 
-部署需要私人 GitHub 仓库与 Render 账号授权。访问密码仅保存在本机被 Git 忽略的 `.env.local` 中，首次创建 Render 服务时再粘贴到 `PASSWORD` 环境变量；不要提交该文件。当前没有完成云端创建，因此还没有公网地址，HTTPS、休眠唤醒和真实 iPad 播放均未验收。
+部署需要私人 GitHub 仓库与 Render 账号授权。当前 `origin` 指向 LibreSpark 官方仓库，不要把个人改动推送到 `origin`；创建自己的空私人仓库后，将本地 `personal-open-media` 分支推送到新远端，再让 Render 读取它。访问密码仅保存在本机被 Git 忽略的 `.env.local` 中，首次创建 Render 服务时再粘贴到 `PASSWORD` 环境变量；不要提交该文件。当前没有完成云端创建，因此还没有公网地址，HTTPS、休眠唤醒和真实 iPad 播放均未验收。
 
 ## 使用说明
 
