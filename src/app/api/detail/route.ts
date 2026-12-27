@@ -3,6 +3,7 @@ import { guardRequest } from '@/lib/api-guard';
 import { cmsRequestHeaders, parseCmsJson, parseDetail, parseDetailPageHtml } from '@/lib/cms-parser';
 import { fetchUpstream, getCache, setCache } from '@/lib/fetch-utils';
 import { checkUpstreamAllowed } from '@/lib/ssrf';
+import { detailOpenCatalog, getOpenCatalogQuality } from '@/lib/open-catalog';
 import type { SourceConfig, VideoDetail } from '@/lib/types';
 
 export const runtime = 'nodejs';
@@ -51,13 +52,21 @@ export async function GET(req: Request) {
       return NextResponse.json(cached);
     }
 
+    let resolved: VideoDetail | null = null;
+
+    const catalogQuality = getOpenCatalogQuality(source.url);
+    if (catalogQuality) {
+      const detail = parseDetail(detailOpenCatalog(id, catalogQuality), source);
+      if (detail.episodes.length === 0) return NextResponse.json({ error: '未找到播放资源' }, { status: 404 });
+      setCache(cacheKey, detail, DETAIL_CACHE_TTL);
+      return NextResponse.json(detail);
+    }
+
     // 用户可控地址发起服务端请求，先过 SSRF 校验（协议白名单 + 内网/保留地址）
     const listVerdict = await checkUpstreamAllowed(source.url);
     if (!listVerdict.ok) {
       return NextResponse.json({ error: listVerdict.reason }, { status: 400 });
     }
-
-    let resolved: VideoDetail | null = null;
 
     // 1) 标准列表接口
     const api = `${source.url.replace(/\/+$/, '')}?ac=videolist&ids=${encodeURIComponent(id)}`;

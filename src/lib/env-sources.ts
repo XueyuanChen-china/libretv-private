@@ -1,4 +1,5 @@
 import type { SourceConfig } from './types';
+import { OPEN_CATALOG_LOW_SOURCE_URL, OPEN_CATALOG_SOURCE_URL } from './open-catalog';
 
 /**
  * 部署者通过 DEFAULT_SOURCES 环境变量预置的采集站。
@@ -7,7 +8,20 @@ import type { SourceConfig } from './types';
  */
 export function getEnvSources(): SourceConfig[] {
   const raw = process.env.DEFAULT_SOURCES;
-  if (!raw || !raw.trim()) return [];
+  const sources: SourceConfig[] = [];
+  if (process.env.ENABLE_OPEN_PUBLIC_CATALOG?.trim().toLowerCase() !== 'false') {
+    sources.push({
+      key: 'open_public_media_high',
+      name: '公版与开放授权片库 · 清晰版',
+      url: OPEN_CATALOG_SOURCE_URL,
+    });
+    sources.push({
+      key: 'open_public_media_low',
+      name: '公版与开放授权片库 · 省流版',
+      url: OPEN_CATALOG_LOW_SOURCE_URL,
+    });
+  }
+  if (!raw || !raw.trim()) return sources;
   try {
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) throw new Error('必须是 JSON 数组');
@@ -30,9 +44,9 @@ export function getEnvSources(): SourceConfig[] {
         isAdult: isAdult === true,
       };
     });
-    return list;
+    return [...sources, ...list];
   } catch (err) {
     console.warn('[LibreTV] DEFAULT_SOURCES 解析失败，已忽略：', err instanceof Error ? err.message : err);
-    return [];
+    return sources;
   }
 }

@@ -115,6 +115,9 @@ PASSWORD=your-password npm start   # 监听 8080
 | `USER_AGENT` | 否 | 代理请求使用的 UA（豆瓣封面防盗链等场景），默认 Chrome UA |
 | `FALLBACK_CORS_PROXY` | 否 | 豆瓣推荐数据直连被拒时降级使用的 CORS 代理地址 |
 | `COOKIE_SECURE` | 否 | 显式覆盖会话 cookie 的 `Secure` 标记（`true` / `false`）；默认按 `x-forwarded-proto` 自动推导。反向代理终结了 TLS 但没传这个头时，cookie 不会带 `Secure`（不影响登录，但少了这层保护），设 `true` 可强制 |
+| `ENABLE_OPEN_PUBLIC_CATALOG` | 否 | `true` 时增加本仓库内置的 Internet Archive / Blender 公版与开放授权目录，默认开启 |
+| `ENABLE_VIDEO_PROXY` | 否 | `false` 时播放器直连视频源，关闭视频代理回退以避免云端转发大流量；仅在确认出站成本后才设为 `true` |
+| `DEFAULT_IMAGE_MODE` | 否 | 默认封面加载方式；个人云部署设为 `direct`，避免封面流量通过站点代理 |
 | `60S_API_BASE` | 否 | 影视榜单推荐源（60s API）实例地址，默认 `https://60s.crystelf.top`；有限流，高频使用可[自部署](https://github.com/vikiboss/60s) |
 | `DEFAULT_LIVE_SOURCES` | 否 | 预置直播源（M3U 订阅），JSON 数组：`[{"name":"源名","url":"https://.../list.m3u","epg":"https://.../epg.xml.gz"}]`，`epg` 为可选的 XMLTV 节目单地址 |
 | `DEFAULT_SUBSCRIPTIONS` | 否 | 预置数据源订阅（LibreTV-SourceList JSON 链接，也接受 TVBOX 配置与接口目录地址），JSON 数组：`["https://.../sources.json", {"url":"https://.../list.json","name":"名称","refreshDays":10}]`。首次访问自动导入点播源与直播源，之后按 `refreshDays`（1-365，缺省 1 天）静默刷新；用户删除后不再自动加回。`refreshDays` 只是初始值，用户在源管理面板改过之后以面板设置为准 |
@@ -122,6 +125,12 @@ PASSWORD=your-password npm start   # 监听 8080
 | `LIVE_ALLOW_PRIVATE` | 否 | 设为 `1` 时允许直播流代理访问内网/保留地址（自建 IPTV 场景），默认关闭以维持 SSRF 防护 |
 | `HTTPS_PROXY` / `HTTP_PROXY` | 否 | 出网代理地址（如 `http://127.0.0.1:7897`）。采集站被 Cloudflare 拦截、或目标站在本地网络不可达时使用；不设置则直连。**系统代理设置（macOS/Windows 系统代理）不会被 Node 继承，必须在此显式配置**，否则表现为「浏览器能访问、服务端请求却 403/超时」。**注意：走代理时连接层的 SSRF / DNS Rebinding 校验不再生效**（TCP 与 DNS 由代理完成），仅保留应用层校验，请只配置可信代理 |
 | `NO_PROXY` / `no_proxy` | 否 | 例外列表（逗号分隔），命中的目标直连不走代理。建议把视频 CDN 域名加进来，避免播放流量绕行代理导致卡顿 |
+
+## 本项目个人部署说明
+
+此分支基于 LibreTV `v2.24.5`，增加由明确许可条目组成的 Internet Archive / Blender 片库，并关闭视频代理。Render 免费 Docker Blueprint 在 [`render.yaml`](render.yaml)；云平台政策、限制和出站流量估算见 [`docs/hosting-research.md`](docs/hosting-research.md)，片源检测表见 [`docs/data-source-audit.md`](docs/data-source-audit.md)。
+
+部署需要私人 GitHub 仓库与 Render 账号授权。访问密码仅保存在本机被 Git 忽略的 `.env.local` 中，首次创建 Render 服务时再粘贴到 `PASSWORD` 环境变量；不要提交该文件。当前没有完成云端创建，因此还没有公网地址，HTTPS、休眠唤醒和真实 iPad 播放均未验收。
 
 ## 使用说明
 

@@ -3,6 +3,7 @@ import { guardRequest } from '@/lib/api-guard';
 import { cmsRequestHeaders, filterAdultResults, filterRelevantResults, normalizeTitle, parseCmsJson, parseSearchList } from '@/lib/cms-parser';
 import { fetchUpstream, getCache, setCache } from '@/lib/fetch-utils';
 import { checkUpstreamAllowed } from '@/lib/ssrf';
+import { getOpenCatalogQuality, searchOpenCatalog } from '@/lib/open-catalog';
 import type { SearchResponse, SearchStreamEvent, SourceConfig, SourceSearchOutcome } from '@/lib/types';
 
 export const runtime = 'nodejs';
@@ -66,10 +67,14 @@ async function searchSource(source: SourceConfig, wd: string): Promise<SourceSea
   if (!/^https?:\/\//.test(source.url || '')) {
     return finish({ sourceKey: source.key, ok: false, list: [], error: '无效的源地址' });
   }
-  // 用户可控地址发起服务端请求，必须先过 SSRF 校验（协议白名单 + 内网/保留地址）
-  const verdict = await checkUpstreamAllowed(source.url);
-  if (!verdict.ok) {
-    return finish({ sourceKey: source.key, ok: false, list: [], error: verdict.reason });
+  const catalogQuality = getOpenCatalogQuality(source.url);
+  const isBuiltInCatalog = catalogQuality !== null;
+  if (!isBuiltInCatalog) {
+    // 用户可控地址发起服务端请求，必须先过 SSRF 校验（协议白名单 + 内网/保留地址）
+    const verdict = await checkUpstreamAllowed(source.url);
+    if (!verdict.ok) {
+      return finish({ sourceKey: source.key, ok: false, list: [], error: verdict.reason });
+    }
   }
 
   // 死线到点中断该源所有在途分页请求，避免后台继续空耗
@@ -92,6 +97,7 @@ async function searchSource(source: SourceConfig, wd: string): Promise<SourceSea
 
   const base = source.url.replace(/\/+$/, '');
   const fetchPage = async (page: number) => {
+    if (catalogQuality) return searchOpenCatalog(wd, page, catalogQuality);
     const api = `${base}?ac=videolist&wd=${encodeURIComponent(wd)}&pg=${page}`;
     const res = await fetchUpstream(api, {
       timeoutMs: 8000,

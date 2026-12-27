@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: private-cinema-8e71
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/status
+    autoDeploy: true
+    envVars:
+      - key: PASSWORD
+        sync: false
+      - key: ENABLE_OPEN_PUBLIC_CATALOG
+        value: "true"
+      - key: ENABLE_VIDEO_PROXY
+        value: "false"
+      - key: DEFAULT_IMAGE_MODE
+        value: direct
+      - key: NODE_ENV
+        value: production

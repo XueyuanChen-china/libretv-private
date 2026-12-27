@@ -2,6 +2,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { POST } from './route';
 import { SESSION_COOKIE, signSession } from '@/lib/auth';
 import type { SearchResponse, SearchStreamEvent, SourceConfig } from '@/lib/types';
+import { OPEN_CATALOG_SOURCE_URL } from '@/lib/open-catalog';
 
 /**
  * 聚合搜索接口单测：跨源聚合、同源去重、精确命中置顶、成人内容过滤、
@@ -62,6 +63,26 @@ afterEach(() => {
 });
 
 describe('POST /api/search', () => {
+  it('在进程内通过 Apple CMS 兼容适配器搜索开放授权片库分类', async () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+    const res = await POST(makeRequest({
+      wd: '科幻',
+      sources: [{ key: 'open_public_media', name: '公版与开放授权片库', url: OPEN_CATALOG_SOURCE_URL }],
+      filterAdult: true,
+    }));
+    const data = await res.json() as SearchResponse;
+    expect(res.status).toBe(200);
+    expect(data.list.map((item) => item.vodId)).toEqual([
+      'elephants-dream-2006',
+      'tears-of-steel-2012',
+      'teenagers-from-outer-space-1959',
+    ]);
+    expect(data.list.every((item) => item.typeName?.includes('科幻'))).toBe(true);
+    expect(data.failures).toEqual([]);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
   it('聚合多源结果：同源去重、成人内容过滤、失败源进 failures', async () => {
     mockUpstream();
     const res = await POST(makeRequest({ wd: '测试剧', sources: SOURCES, filterAdult: true }));

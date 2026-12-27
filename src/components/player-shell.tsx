@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import Artplayer from 'artplayer';
 import Hls, { type HlsConfig } from 'hls.js';
 
@@ -30,6 +31,7 @@ import {
   DESKTOP_CONTROL_HIDE_MS,
   TOUCH_CONTROL_HIDE_MS,
 } from '@/lib/control-hide';
+import { api, STATUS_QUERY_KEY } from '@/lib/client-api';
 
 /** 片段时间统一保留 1 位小数：与面板展示保持一致，避免浮点尾巴 */
 const round1 = (v: number) => Math.round(v * 10) / 10;
@@ -138,6 +140,9 @@ export function PlayerShell({
   hasPrevEpisode,
   hasNextEpisode,
 }: PlayerShellProps) {
+  const { data: appStatus } = useQuery({ queryKey: STATUS_QUERY_KEY, queryFn: () => api.status() });
+  const mediaProxyEnabledRef = useRef(appStatus?.videoProxyEnabled ?? false);
+  mediaProxyEnabledRef.current = appStatus?.videoProxyEnabled ?? false;
   const containerRef = useRef<HTMLDivElement>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const artRef = useRef<any>(null);
@@ -529,7 +534,7 @@ export function PlayerShell({
     setShowPoster(true);
     const art = artRef.current;
     if (!art) return;
-    setupHls(art.video, targetUrl, true);
+    setupHls(art.video, targetUrl, mediaProxyEnabledRef.current);
   };
 
   // —— 创建播放器（仅一次，挂载即创建） ——
@@ -582,7 +587,9 @@ export function PlayerShell({
       hotkey: false,
       theme: '#2563eb',
       lang: navigator.language.toLowerCase().startsWith('zh') ? 'zh-cn' : 'en',
-      moreVideoAttr: { crossOrigin: 'anonymous', playsInline: true },
+      // Archive.org direct MP4 files may omit ACAO. Native video playback works
+      // without crossorigin; HLS.js still applies its own CORS checks to manifests.
+      moreVideoAttr: { playsInline: true },
       // 上/下集放在播放键右侧：换集是看剧最高频的动作，不该让用户滚回页面下方找按钮
       controls: [
         {
@@ -608,7 +615,7 @@ export function PlayerShell({
       ],
       customType: {
         m3u8: (video: HTMLVideoElement, mediaUrl: string) => {
-          setupHls(video, mediaUrl, true);
+          setupHls(video, mediaUrl, mediaProxyEnabledRef.current);
         },
       },
     });
@@ -729,7 +736,7 @@ export function PlayerShell({
       if (!playbackStartedRef.current && !videoErrorRetryUsedRef.current) {
         videoErrorRetryUsedRef.current = true;
         showHint('播放异常，正在重试...');
-        setupHls(art.video, currentMediaUrlRef.current, true);
+        setupHls(art.video, currentMediaUrlRef.current, mediaProxyEnabledRef.current);
         return;
       }
       setError('视频播放失败，请尝试其他视频源');

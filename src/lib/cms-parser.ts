@@ -318,8 +318,8 @@ export function isRelevant(name: string, wd: string): boolean {
 }
 
 /** 丢弃无关结果；即使全部不相关，也不能返回源站的原始目录。 */
-export function filterRelevantResults<T extends { name?: string }>(items: T[], wd: string): T[] {
+export function filterRelevantResults<T extends { name?: string; typeName?: string }>(items: T[], wd: string): T[] {
   const query = prepareQuery(wd);
   if (!query) return items;
-  return items.filter((item) => isRelevantPrepared(item.name || '', query));
+  return items.filter((item) => isRelevantPrepared(`${item.name || ''} ${item.typeName || ''}`, query));
 }

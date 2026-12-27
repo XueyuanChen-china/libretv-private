@@ -87,8 +87,15 @@ export function decodePathTarget(encodedUrl: string): string {
  * - m3u8 文本重写为代理地址，分片/key/map 全部经本站转发，规避上游 CORS。
  */
 export async function handleProxyRequest(req: Request, targetUrl: string): Promise<Response> {
+  const imageTarget = looksLikeImageUrl(targetUrl);
   const guarded = guardRequest(req);
-  if (guarded && !looksLikeImageUrl(targetUrl)) return guarded;
+  if (guarded && !imageTarget) return guarded;
+
+  // Video responses consume the host's outbound bandwidth. Deployments default to
+  // direct playback; operators must explicitly enable this relay for fallback.
+  if (!imageTarget && process.env.ENABLE_VIDEO_PROXY !== 'true') {
+    return new NextResponse('视频代理已由部署配置关闭', { status: 403 });
+  }
 
   if (!isValidProxyUrl(targetUrl)) {
     return new NextResponse('无效的 URL', { status: 400 });
@@ -193,6 +200,9 @@ export async function handleProxyRequest(req: Request, targetUrl: string): Promi
 export async function handleLiveStreamRequest(req: Request, targetUrl: string): Promise<Response> {
   const guarded = guardRequest(req);
   if (guarded) return guarded;
+  if (process.env.ENABLE_VIDEO_PROXY !== 'true') {
+    return new NextResponse('视频代理已由部署配置关闭', { status: 403 });
+  }
 
   const verdict = await checkLiveUrlAllowed(targetUrl);
   if (!verdict.ok) return jsonError(verdict.reason, 403);

@@ -294,6 +294,27 @@ function HomeContent() {
           </div>
         </section>
 
+        {!urlQuery && envSources.some((source) => source.key.startsWith('open_public_media')) && (
+          <section aria-label="开放授权片库分类" className="mb-8">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm text-muted mr-1">开放授权片库 · 分类浏览</span>
+              {['动画', '科幻', '恐怖', '悬疑', '冒险', '剧情', '喜剧'].map((category) => (
+                <button
+                  key={category}
+                  type="button"
+                  className="btn-ghost btn-sm min-h-10 px-3"
+                  onClick={() => {
+                    setInput(category);
+                    runSearch(category);
+                  }}
+                >
+                  {category}
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+
         {/* 搜索结果 */}
         {urlQuery && (
           <section aria-label="搜索结果" className="mb-10">

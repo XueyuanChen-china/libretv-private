@@ -1,6 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GET } from './route';
 import { SESSION_COOKIE, signSession } from '@/lib/auth';
+import { OPEN_CATALOG_SOURCE_URL } from '@/lib/open-catalog';
 
 /** 详情接口路由测试：确认 vod_play_url 的集名经 /api/detail 序列化后完整透传到前端 */
 
@@ -39,6 +40,20 @@ function makeRequest(id = '123'): Request {
 }
 
 describe('GET /api/detail 集名透传', () => {
+  it('通过内置 Apple CMS 兼容适配器返回开放授权影片的直连 MP4', async () => {
+    const { token } = signSession();
+    const source = { key: 'open_public_media', name: '公版与开放授权片库', url: OPEN_CATALOG_SOURCE_URL };
+    const sp = new URLSearchParams({ id: 'sintel-2010', source: JSON.stringify(source) });
+    const res = await GET(new Request(`https://local.test/api/detail?${sp.toString()}`, {
+      headers: { cookie: `${SESSION_COOKIE}=${token}` },
+    }));
+    const data = await res.json();
+    expect(res.status).toBe(200);
+    expect(data.videoInfo.title).toContain('Sintel');
+    expect(data.episodes[0]).toBe('https://archive.org/download/sintel_cc_by_2010/sintel-2048-stereo.ia.mp4');
+    expect(data.videoInfo.desc).toContain('CC BY-ND 4.0');
+  });
+
   it('返回 episodes 与带源站集名的 episodeItems', async () => {
     state.rawText = JSON.stringify({
       list: [

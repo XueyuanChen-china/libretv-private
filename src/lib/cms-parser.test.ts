@@ -361,4 +361,14 @@ describe('filterRelevantResults', () => {
       { name: '10月17日 足球联赛' }, {}, { name: '' }, relevant,
     ], '赛博朋克：边缘行者 2')).toEqual([relevant]);
   });
+
+  it('允许按类型分类词搜索，而不必把类型塞进影片标题', () => {
+    const items = [
+      { name: 'Sintel (2010)', typeName: '动画 / 奇幻 / 冒险' },
+      { name: 'Tears of Steel (2012)', typeName: '科幻 / 动作' },
+      { name: 'Meet John Doe (1941)', typeName: '剧情 / 喜剧' },
+    ];
+    expect(filterRelevantResults(items, '动画')).toEqual([items[0]]);
+    expect(filterRelevantResults(items, '科幻')).toEqual([items[1]]);
+  });
 });

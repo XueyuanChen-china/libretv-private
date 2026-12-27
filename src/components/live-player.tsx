@@ -1,12 +1,14 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import Artplayer from 'artplayer';
 import Hls, { type HlsConfig } from 'hls.js';
 import { Spinner } from './states';
 import { prefersTouchPointer } from '@/lib/touch-pointer';
 import { ART_DEFAULT_CONTROL_HIDE_MS, TOUCH_CONTROL_HIDE_MS } from '@/lib/control-hide';
 import { attachVolumeBoost, type VolumeBoostHandle } from '@/lib/volume-boost';
+import { api, STATUS_QUERY_KEY } from '@/lib/client-api';
 
 /**
  * 直播播放器：与点播 player-shell 完全独立。
@@ -54,6 +56,9 @@ interface LivePlayerProps {
 }
 
 export function LivePlayer({ url, title, onPrevChannel, onNextChannel, volumeBoost }: LivePlayerProps) {
+  const { data: appStatus } = useQuery({ queryKey: STATUS_QUERY_KEY, queryFn: () => api.status() });
+  const mediaProxyEnabledRef = useRef(appStatus?.videoProxyEnabled ?? false);
+  mediaProxyEnabledRef.current = appStatus?.videoProxyEnabled ?? false;
   const containerRef = useRef<HTMLDivElement>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const artRef = useRef<any>(null);
@@ -200,6 +205,7 @@ export function LivePlayer({ url, title, onPrevChannel, onNextChannel, volumeBoo
         }
         if (!playbackStarted) {
           if (
+            mediaProxyEnabledRef.current &&
             stage === 'direct' &&
             !mediaUrl.startsWith(STREAM_PROXY_PREFIX) &&
             (data.details === 'manifestLoadError' || data.type === Hls.ErrorTypes.NETWORK_ERROR)
@@ -211,7 +217,7 @@ export function LivePlayer({ url, title, onPrevChannel, onNextChannel, volumeBoo
           }
           // HLS 直连与代理均失败：可能是"无 .m3u8 后缀但内容是 MP4"的源，回退原生播放
           showHint('HLS 解析失败，尝试原生播放...');
-          setupNative(video, url, true, `直播流加载失败${codeHint}，可能该频道已失效，请尝试其他频道`);
+          setupNative(video, url, mediaProxyEnabledRef.current, `直播流加载失败${codeHint}，可能该频道已失效，请尝试其他频道`);
           return;
         }
         if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
@@ -264,7 +270,7 @@ export function LivePlayer({ url, title, onPrevChannel, onNextChannel, volumeBoo
       player.load();
       player.on(Mpegts.Events.ERROR, (errType: string) => {
         if (disposed || destroyed) return;
-        if (!playbackStarted && allowProxyFallback && !mediaUrl.startsWith(STREAM_PROXY_PREFIX)) {
+        if (!playbackStarted && mediaProxyEnabledRef.current && allowProxyFallback && !mediaUrl.startsWith(STREAM_PROXY_PREFIX)) {
           showHint('直连失败，改用代理重试...');
           void setupFlv(video, proxyUrl(url), false);
           return;
@@ -335,10 +341,10 @@ export function LivePlayer({ url, title, onPrevChannel, onNextChannel, volumeBoo
           setupHls(video, url, 'direct');
         },
         flv: (video: HTMLVideoElement) => {
-          void setupFlv(video, url, true);
+          void setupFlv(video, url, mediaProxyEnabledRef.current);
         },
         mp4: (video: HTMLVideoElement) => {
-          setupNative(video, url, true);
+          setupNative(video, url, mediaProxyEnabledRef.current);
         },
       },
     });
